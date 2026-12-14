@@ -1,0 +1,371 @@
+% DS-GA 3001 Final Project -- Team 20 (Osheen Kaul)
+% Built on the IEEE VGTC conference template (vgtc.cls, conference style).
+
+\documentclass{vgtc}                          % final (conference style)
+%\documentclass[review]{vgtc}                 % review
+
+\graphicspath{{figs/}{figures/}{pictures/}{images/}{./}}
+
+\usepackage{times}
+\renewcommand*\ttdefault{txtt}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{mathptmx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\onlineid{0}
+\vgtccategory{Research}
+\vgtcinsertpkg
+
+\title{Same Prediction, Different Story: Visualizing Explanation Reliability Across Patient Subgroups}
+
+\author{Osheen Kaul\thanks{e-mail: ok684@nyu.edu}}
+\affiliation{\scriptsize Center for Data Science, New York University (DS-GA 3001, Team 20)}
+
+\teaser{
+  \centering
+  \includegraphics[width=\linewidth]{teaser}
+  \caption{The interface after an analyst selects the highest-ranked subgroup (Hispanic women aged 50--69). Top: summary of between-method disagreement, the noise floor and excess disagreement. (A) Subgroups ranked on a selection half of patients (hollow circles) and re-estimated on held-out patients with 95\% bootstrap intervals (filled). The group's score falls to near zero on new patients. (B) Every explained patient by predicted risk; bands show the decile means of the noise floor (gray) and excess disagreement (orange); the selected group's patients are highlighted in blue.}
+  \label{fig:teaser}
+}
+
+\abstract{Post-hoc explanation methods such as SHAP and LIME are used to justify the predictions of clinical risk models, yet different methods often give different explanations for the same prediction. Prior visual analytics work shows \emph{where} in the data explanation methods disagree; it does not ask \emph{for whom} explanations are unreliable, and it does not separate real disagreement from the run-to-run randomness of sampling-based explainers. We present an audit of explanation disagreement for a 30-day hospital readmission model trained on 99,340 encounters from the Diabetes 130-US Hospitals dataset, and a linked-view D3 interface that supports it. We explain 3,710 test patients with exact Shapley values, KernelSHAP and LIME, estimate a per-patient noise floor from repeated runs, and search 191 intersectional subgroups using a selection/validation split with synthetic planting as a power check. For gradient boosting, two-thirds of measured top-3 disagreement (0.054 of 0.080) is explainer noise; for logistic regression all of it is. None of the ten highest-scoring subgroups replicates on held-out patients for either model, although planted effects of 0.5 standard deviations are recovered in every trial. Excess disagreement instead rises two- to three-fold with predicted risk, and the subgroups where the model is least accurate do not coincide with those where explanations disagree. Three usage scenarios show how the views exposed a false discovery, a risk confound, and hidden explainer noise that a standard notebook workflow does not reveal.}
+
+\keywords{Explainable AI, explanation disagreement, SHAP, LIME, visual analytics, fairness auditing, healthcare}
+
+\begin{document}
+
+\firstsection{Introduction}
+
+\maketitle
+
+Hospitals use machine learning to flag patients who are likely to be readmitted within 30 days of discharge, an outcome that is costly for patients and, under Medicare's Hospital Readmissions Reduction Program, for hospitals~\cite{mcilvennan2015}. The most accurate models, such as gradient-boosted trees, are hard to interpret, so practitioners attach post-hoc explanation methods such as SHAP~\cite{lundberg2017} and LIME~\cite{ribeiro2016}. For each patient these methods assign every input feature an attribution: how much it moved that patient's predicted risk. Clinicians can use the attributions to decide on follow-up care, and auditors use them to check whether a model is fair.
+
+This practice assumes that the explanation is a property of the model. In fact, different methods frequently disagree about the same prediction, and practitioners resolve the disagreement ad hoc~\cite{krishna2024}. Explanation quality can also differ between demographic groups~\cite{balagopalan2022, dai2022}. Together, these findings raise a fairness question that accuracy audits do not answer: \emph{do some patients receive systematically less reliable explanations than others?} Answering it has two complications. First, two of the most widely used methods, KernelSHAP and LIME, are stochastic: rerunning them with a different random seed can change the top features, so part of any measured disagreement is noise. Second, searching many overlapping intersectional subgroups invites false discoveries.
+
+Visual analytics tools for comparing explanations, such as MOUNTAINEER~\cite{solunke2024}, show \emph{where} in explanation space methods disagree. They are not designed to ask \emph{for which patient groups} explanations are unreliable, and they do not report how much of the disagreement exceeds the explainers' own run-to-run variability. This project addresses that gap with three research questions:
+
+\begin{itemize}
+\item[\textbf{RQ1}] How much of the disagreement between explanation methods is real, and how much is explainer noise?
+\item[\textbf{RQ2}] Is real disagreement concentrated in intersectional patient subgroups (by race, sex, age and insurance), beyond what their risk level explains, and are these the subgroups where the model is least accurate?
+\item[\textbf{RQ3}] What can an analyst find with linked views that a standard notebook workflow does not reveal?
+\end{itemize}
+
+Our contributions are:
+(1)~a \textbf{noise-aware disagreement measure} that subtracts a per-patient noise floor, estimated from repeated runs of each stochastic explainer, from top-$k$ disagreement between methods, computed against an exact Shapley reference;
+(2)~a \textbf{subgroup audit with built-in validation}: risk-adjusted ranking of 191 intersectional subgroups on one half of patients, re-estimation on the other half, and synthetic planting and null runs that measure both recall and false flags;
+(3)~a \textbf{linked-view D3 interface} whose encodings make the noise floor, the selection-to-validation drop and the risk confound visible; and
+(4)~an \textbf{empirical study} on 99,340 hospital encounters showing that most disagreement is noise, that no demographic subgroup has reliably worse explanations at detectable effect sizes, and that disagreement instead follows predicted risk.
+
+\section{Related Work}
+
+\textbf{Post-hoc explanations and their disagreement.}
+Shapley values~\cite{shapley1953} attribute a prediction to features by averaging each feature's marginal contribution over all coalitions; KernelSHAP~\cite{lundberg2017} estimates them by weighted regression on sampled coalitions. LIME~\cite{ribeiro2016} fits a sparse, locally weighted linear surrogate around one instance. Covert et al.~\cite{covert2021} show that both belong to a family of removal-based explanations that differ in how features are removed, which behaviour is explained and how influence is summarized; differences along these axes are one source of disagreement. Krishna et al.~\cite{krishna2024} documented frequent disagreement between methods on real models, introduced top-$k$ feature agreement as a metric, and found that practitioners lack principled ways to resolve it. Explanations can also be unstable under small input changes~\cite{alvarezmelis2018} and can be manipulated~\cite{slack2020}. The choice of reference distribution (interventional versus observational) further changes attributions~\cite{janzing2020}. We fix these choices across methods and study the disagreement that remains.
+
+\textbf{Fairness of explanations and subgroup auditing.}
+Balagopalan et al.~\cite{balagopalan2022} and Dai et al.~\cite{dai2022} showed that explanation fidelity and stability can differ across protected groups. Both report gaps for pre-defined, single-attribute groups. Fairness auditing over many intersectional subgroups~\cite{kearns2018} and visual tools such as FairVis~\cite{cabrera2019} search combinations of attributes, but for \emph{predictive performance}. Obermeyer et al.~\cite{obermeyer2019} illustrate how a clinical algorithm can encode group-level bias through its target. We combine intersectional search with explanation disagreement as the audited quantity, and replace multiple-testing corrections~\cite{benjamini1995}, whose assumptions are hard to justify for overlapping, adaptively chosen groups, with held-out validation.
+
+\textbf{Visual analytics for model explanations.}
+The What-If Tool~\cite{wexler2020}, Manifold~\cite{zhang2019} and Gamut~\cite{hohman2019} support interactive model probing and comparison. Closest to our work, GALE~\cite{xenopoulos2022} summarizes sets of local explanations with a topological skeleton, MOUNTAINEER~\cite{solunke2024} links such skeletons to the data, predictions and attributions to compare explanation methods, and SUBPLEX~\cite{yuan2022} clusters explanations to study them at the subpopulation level. Our interface keeps their linked-view approach but organizes it around patient subgroups, uncertainty and noise rather than around explanation space.
+
+\section{Tasks and Design Requirements}
+
+From the research questions and the proposal feedback we derived four analyst tasks. \textbf{T1: Separate noise from disagreement}: an auditor must know whether two methods differ because they genuinely disagree or because a sampling-based explainer changed between runs. \textbf{T2: Locate affected groups}: find intersectional subgroups whose explanations are less reliable, without hand-picking attributes. \textbf{T3: Rule out confounds}: check whether a flagged group is simply higher-risk (explanations are less stable near certain regions of the input space) or small enough to look extreme by chance. \textbf{T4: Diagnose a patient}: for an individual, see which features each method ranks highly and how much each stochastic method varies. These tasks lead to three requirements: every aggregate must carry its uncertainty (T2, T3); noise must be shown, not only subtracted (T1, T4); and aggregate views must link to individual patients (T4).
+
+\section{Method}
+
+Figure~\ref{fig:pipeline} summarizes the pipeline.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=0.22cm,
+  b/.style={draw=black!55, rounded corners=1.5pt, align=center, text width=1.7cm, minimum height=0.95cm, fill=#1},
+  b/.default=white, a/.style={-{Stealth[length=3pt]}, black!65}]
+\node[b=black!4] (d) {Diabetes 130\\99,340 stays\\patient split};
+\node[b=black!4, right=of d] (m) {LR and\\gradient\\boosting};
+\node[b=black!4, right=of m] (e) {Exact Shapley,\\KernelSHAP$\times$3,\\LIME$\times$3};
+\node[b=black!4, right=of e] (s) {Disagreement\\$-$ noise floor\\= excess};
+\node[b=violet!10, below=0.35cm of s] (g) {191 subgroups:\\rank on half,\\re-check on half};
+\node[b=violet!10, left=of g] (p) {Planting and\\null runs};
+\node[b=orange!12, left=of p] (v) {D3 views\\A, B, D};
+\draw[a] (d)--(m); \draw[a] (m)--(e); \draw[a] (e)--(s); \draw[a] (s)--(g);
+\draw[a] (g)--(p); \draw[a] (p)--(v);
+\end{tikzpicture}
+\caption{Pipeline. All three explainers share one value function, so differences come from the methods themselves. The noise floor is estimated from repeated runs of the stochastic explainers.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Data and Models}
+
+We use the public Diabetes 130-US Hospitals dataset~\cite{strack2014}: 101,766 inpatient encounters of patients with diabetes at 130 US hospitals between 1999 and 2008. We remove encounters that ended in death or discharge to hospice, which cannot be readmitted, and three with invalid sex, leaving 99,340 encounters from 69,987 patients. The outcome is readmission within 30 days (11.4\%). We split 70/30 \emph{by patient}, so that no patient's encounters appear in both training and test data; the test set has 29,623 encounters.
+
+Models use 12 clinical features: age (decade midpoint), length of stay, numbers of lab procedures, medications and diagnoses, prior inpatient, emergency and outpatient visits, discharge destination (4 levels), admission source (3), primary diagnosis grouped by ICD-9 chapter following Strack et al.~\cite{strack2014} (8), and insulin change (4). Race, sex and payer are deliberately \emph{not} model inputs; with age band they serve only as audit attributes. We train an L2-regularized logistic regression (LR) on standardized features and a histogram gradient-boosted tree model (GB) with 300 iterations, learning rate 0.05, 31 leaves and at least 100 samples per leaf, both in scikit-learn~\cite{pedregosa2011, ke2017}. On the test set LR reaches an AUROC of 0.645 (AUPRC 0.185) and GB 0.651 (AUPRC 0.191) against a base rate of 0.111, in line with published results on this dataset.
+
+\subsection{Explanation Methods}
+
+Let $f(x)$ be the predicted probability of readmission and $M=12$ the number of feature groups (a one-hot categorical is one group). All methods share an interventional value function~\cite{janzing2020}: for a coalition $S$ of features kept at the patient's values,
+\begin{equation}
+v_x(S) = \frac{1}{|B|}\sum_{b \in B} f\big(x_S, b_{\bar S}\big),
+\end{equation}
+where $B$ is a fixed sample of 30 training patients supplying the values of the removed features. Sharing $v_x$ removes differences that stem from removal choices~\cite{covert2021}.
+\textbf{Exact Shapley values} are computed over all $2^{12}=4{,}096$ coalitions,
+$\phi_j = \sum_{S \not\ni j} \frac{|S|!\,(M-|S|-1)!}{M!}\,[v_x(S \cup \{j\}) - v_x(S)]$,
+and serve as the deterministic reference. \textbf{KernelSHAP}~\cite{lundberg2017} draws 256 coalitions from the Shapley-kernel size distribution and solves the efficiency-constrained least-squares problem. \textbf{LIME}~\cite{ribeiro2016} uses the binary interpretable representation (feature kept versus replaced), 512 perturbations with a uniform number of kept features, an exponential kernel of width 0.25 on cosine distance to the full coalition, and ridge regression ($\alpha=1$). All three are implemented in NumPy, so that they share exactly the same model calls; KernelSHAP and LIME are each run with $R=3$ seeds. We explain a race-stratified sample of 3,710 test encounters: all Asian (200), Hispanic (579), Other (460) and Unknown-race (671) test encounters, plus 1,000 White and 800 Black encounters sampled at random. Explaining the sample took 393\,s for LR and 1,744\,s for GB on two CPU cores.
+
+\textbf{Checking the explainers.} Because KernelSHAP and LIME are our own implementations, we checked them against the exact reference before using them. Unit tests confirm that exact Shapley values satisfy efficiency (attributions sum to $f(x) - v_x(\emptyset)$) and that the noise floor is zero for identical runs. On the explained sample, KernelSHAP's median relative $\ell_1$ error against exact Shapley values is 2.3\% for LR and 8.0\% for GB, and the mean per-patient Spearman correlation between the two attribution vectors is 0.989 and 0.967. LIME is not designed to estimate Shapley values, so larger differences are expected; its median relative error is 6.0\% (LR) and 14.7\% (GB), with mean Spearman correlations of 0.994 and 0.958. Both approximations are therefore close to the reference overall, which is what makes the remaining top-$k$ differences informative: they occur where a few features have similar attributions, not because an implementation is broken.
+
+\subsection{Noise-Aware Disagreement}
+
+For two attribution vectors $a, a'$ let $\mathrm{agr}_k(a,a') = |T_k(a) \cap T_k(a')|/k$, where $T_k$ is the set of the $k$ features with the largest absolute attribution~\cite{krishna2024}; we use $k=3$ and report $k \in \{2,\dots,5\}$ as a robustness check. For patient $i$ the \textbf{between-method disagreement} averages over the three method pairs and all seed combinations,
+\begin{equation}
+D_i = 1 - \tfrac{1}{3}\sum_{(m,m')} \overline{\mathrm{agr}_k}\big(a^{m}_i, a^{m'}_i\big),
+\end{equation}
+the \textbf{noise floor} averages within-method agreement across seeds of the stochastic methods,
+$F_i = 1 - \tfrac{1}{2}\sum_{m \in \{\mathrm{K},\mathrm{L}\}} \overline{\mathrm{agr}_k}(a^{m,r}_i, a^{m,r'}_i)$,
+and the \textbf{excess disagreement} is $E_i = D_i - F_i$. Exact Shapley values have no floor, so the exact-versus-KernelSHAP pair isolates approximation error.
+
+\subsection{Subgroup Search with Validation}
+
+Subgroups are conjunctions of up to three audit attributes (race: 6 levels, sex: 2, age band: 4, payer: 5). To control for the confound that disagreement varies with predicted risk (T3), we residualize $E_i$ against the mean of its predicted-risk decile. We split the explained patients again \emph{by patient} into a selection half (1,829 encounters) and a validation half (1,881). On the selection half we score every subgroup with at least 30 members by its mean residual; this yields 191 candidates. Because these subgroups overlap and are chosen adaptively, we do not claim false-discovery control over the search~\cite{benjamini1995}; the ranking is exploratory. Instead, the top 10 are re-estimated on the validation half with 2,000-sample bootstrap 95\% intervals~\cite{efron1979}, and a subgroup \emph{replicates} if its interval lies above zero.
+
+Two experiments quantify the method's error rates. In \textbf{synthetic planting}, we add an effect of 0.25, 0.5 or 1.0 standard deviations of the residual to a random subgroup of order two or three (20 trials each) and record whether it reaches the top 10 (recall@10). In \textbf{null runs}, we permute the audit attributes across patients 20 times and count how many top-10 subgroups falsely replicate. Finally, to compare explanation audits with accuracy audits (RQ2), we compute each subgroup's AUROC gap on the full test set (subgroups with $\geq$300 encounters) and compare the two rankings.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\linewidth]{fig_noise}
+\caption{(a, b) Each square is one of 100 explained patients: methods and runs agree on the top 3 (light), differ only as much as a method differs from its own reruns (gray), or differ beyond that noise (purple). (c) Mean between-method disagreement split into noise floor and excess for top-$k$, $k=2$--5. LR excess is at or below zero and is drawn as zero.}
+\label{fig:noise}
+\end{figure*}
+
+\section{Visual Analytics Interface}
+
+The interface (Fig.~\ref{fig:teaser}, Fig.~\ref{fig:caseD}) is a single page built with D3~\cite{bostock2011}. It follows the visual information-seeking mantra~\cite{shneiderman1996}: overview first (summary strip and view A), filter (view B), then details on demand (view D). A model toggle switches all views between LR and GB.
+
+\textbf{Summary strip.} Five numbers state the headline result before any interaction: test AUROC, mean between-method disagreement, noise floor, excess disagreement, and how many of the top 10 subgroups replicate.
+
+\textbf{View A, subgroup ranking (T2, T3).} Each of the top-10 subgroups is a row with two marks on a shared horizontal axis: a hollow circle for its score on the selection half and a filled dot with a horizontal 95\% interval for its held-out estimate. We chose position on a common scale because it is the most accurately perceived encoding for comparing magnitudes~\cite{cleveland1984, munzner2014}, and the pairing of hollow and filled marks makes the drop from discovery to validation a visible distance rather than two numbers in different columns. A dashed line marks zero. Colour is reserved for one meaning: a subgroup is drawn orange only if its interval excludes zero, and gray otherwise. Row labels show both sample sizes ($n_\text{sel}/n_\text{val}$), so wide intervals can be traced to small groups.
+
+\textbf{View B, disagreement versus risk (T1, T3).} Every explained patient is a jittered dot at its predicted risk (log scale) and excess disagreement. Behind the dots, two stacked bands show the decile means of the noise floor and the excess, so the decomposition $D = F + E$ and its dependence on risk read at a glance. Selecting a subgroup in A highlights its patients in blue; brushing a risk range filters the patient list in D.
+
+\textbf{View D, patient drill-down (T4).} A table lists the patients in the current selection, sorted by excess disagreement. For the chosen patient, three cards give each method's top-3 reasons with signed attributions in percentage points, and a dot plot shows one row per feature with the exact Shapley value (diamond), each KernelSHAP run (circle) and each LIME run (triangle) on one shared axis. Every run is drawn rather than averaged, so run-to-run spread is directly visible. Labels of features in some but not all top-3 sets are marked, which locates the disagreement.
+
+\textbf{Design alternatives.} We considered and rejected several designs. A heatmap of subgroups by attribute was compact but encoded the key quantity in colour, which is poorly suited to comparing magnitudes~\cite{cleveland1984}, and had no room for intervals. Showing only held-out estimates hid the selection-to-validation drop, which is the point of view A. Plotting between-method disagreement alone in view B would have mixed noise and real disagreement; stacking the floor beneath the excess shows both. Averaging the seeds of KernelSHAP and LIME in view D would have made the dot plot cleaner but hidden the noise the analysis is built around. Two parts of the design came directly from instructor feedback on the proposal: reporting disagreement relative to a noise floor, and validating subgroups on held-out patients rather than reporting the raw ranking.
+
+\textbf{Implementation.} The analysis pipeline (Python, NumPy, scikit-learn) writes the per-patient attributions and subgroup estimates to JSON, which the D3 page loads; a single-file build with D3 inlined runs offline. Code, figure scripts and instructions to reproduce every number are in the project repository.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_subgroups}
+\caption{(a) The ten GB subgroups with the highest risk-adjusted excess disagreement on the selection half (hollow), and their held-out estimates with 95\% bootstrap intervals (filled). Labels give $n_\text{sel}/n_\text{val}$. Every interval includes zero. (b) Synthetic planting: share of 20 planted subgroups recovered in the top 10, by effect size.}
+\label{fig:subgroups}
+\end{figure*}
+
+\section{Experiments and Results}
+
+\subsection{Experimental Setup}
+
+All experiments are run for both models on the same 3,710 explained test patients, using $k=3$ unless stated otherwise. RQ1 compares mean between-method disagreement with the noise floor and reports per-patient shares, top-1 agreement and the size of attributions by rank. Robustness checks repeat the decomposition for $k \in \{2,3,4,5\}$ and with a rank-correlation metric, one minus the Spearman correlation of absolute attributions. RQ2 runs the subgroup search with held-out validation, the 60 planting trials (20 per effect size) and the 20 null runs, and repeats the search for each $k$ and for single attributes only. It then relates disagreement to predicted-risk deciles and compares the disagreement ranking with an AUROC-gap ranking on the full test set. RQ3 is addressed through usage scenarios in Section~\ref{sec:helped}. Every number below is produced by the scripts in the repository; seeds are fixed throughout (data split, background sample, explainer seeds, the selection/validation split and the bootstrap).
+
+\subsection{RQ1: Most Measured Disagreement Is Noise}
+
+\begin{table}[t]
+\caption{Model accuracy and mean top-3 disagreement over 3,710 explained test patients. Agreement is the mean fraction of top-3 features shared.}
+\label{tab:main}
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & LR & GB \\
+\midrule
+Test AUROC / AUPRC & 0.645 / 0.185 & 0.651 / 0.191 \\
+Between-method disagreement $\bar D$ & 0.016 & 0.080 \\
+Noise floor $\bar F$ & 0.018 & 0.054 \\
+Excess disagreement $\bar E$ & $-$0.002 & 0.026 \\
+\midrule
+Agreement: exact vs.\ KernelSHAP & 0.986 & 0.949 \\
+Agreement: exact vs.\ LIME & 0.986 & 0.912 \\
+Agreement: KernelSHAP vs.\ LIME & 0.980 & 0.899 \\
+Within KernelSHAP (across seeds) & 0.981 & 0.929 \\
+Within LIME (across seeds) & 0.984 & 0.964 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+Table~\ref{tab:main} and Fig.~\ref{fig:noise} answer RQ1. For GB, the methods disagree on 0.080 of the top-3 features on average, but the noise floor is 0.054, so 67\% of the measured disagreement is explained by run-to-run variability and the excess is 0.026. Per patient, 55.5\% of GB patients receive identical top-3 sets from every method and run, 18.8\% show differences no larger than the noise floor, and 25.6\% show real disagreement. For LR the floor (0.018) exceeds the between-method disagreement (0.016): once noise is accounted for, the methods agree, as expected for an additive model. Ignoring the floor would overstate GB disagreement roughly threefold.
+
+Two further observations locate the disagreement. KernelSHAP is the noisier explainer here (its seeds share 92.9\% of top-3 features, LIME's 96.4\%), and its agreement with exact Shapley values (0.949) is limited mainly by this sampling noise. The most important feature is stable: exact Shapley and LIME select the same top feature for 96.0\% of GB patients. Disagreement concerns the second and third features, whose attributions are close in size: median absolute attributions of the top four features are 3.69, 1.34, 0.87 and 0.62 percentage points. \begin{table}[t]
+\caption{Sensitivity to $k$: mean between-method disagreement $\bar D$, noise floor $\bar F$, excess $\bar E$, share of $\bar D$ explained by the floor, and the number of top-10 subgroups that replicate on held-out patients. The last row uses one minus the Spearman correlation of absolute attributions instead of top-$k$ agreement.}
+\label{tab:k}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{GB} & \multicolumn{3}{c}{LR} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-8}
+Metric & $\bar D$ & $\bar F$ & Share & Rep. & $\bar D$ & $\bar F$ & Rep. \\
+\midrule
+Top-2 & 0.054 & 0.034 & 63\% & 1 & 0.018 & 0.020 & 1 \\
+Top-3 & 0.080 & 0.054 & 67\% & 0 & 0.016 & 0.018 & 0 \\
+Top-4 & 0.090 & 0.064 & 71\% & 0 & 0.014 & 0.016 & 0 \\
+Top-5 & 0.096 & 0.071 & 74\% & 0 & 0.014 & 0.016 & 0 \\
+Rank corr. & 0.094 & 0.073 & 78\% & -- & 0.020 & 0.023 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The decomposition is robust to the metric (Table~\ref{tab:k} and Fig.~\ref{fig:noise}c): the floor accounts for 63\% to 74\% of GB disagreement for $k=2$ to 5, and with a rank-correlation metric (one minus Spearman correlation of absolute attributions) the GB floor is 0.073 of 0.094.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\linewidth]{viewD_636}
+\caption{View D for patient \#636. Left: patients in the current selection, sorted by excess disagreement. Right: each method's top-3 reasons, and a dot plot with one row per feature showing the exact Shapley value (diamond), each KernelSHAP run (circles) and each LIME run (triangles). Starred labels are in some but not all top-3 sets.}
+\label{fig:caseD}
+\end{figure*}
+
+\subsection{RQ2: No Subgroup Replicates; Risk Drives Disagreement}
+
+
+
+Figure~\ref{fig:subgroups}a shows the top 10 GB subgroups. The highest-ranked, Hispanic women aged 50--69, has a selection score of 0.028 but a held-out estimate of 0.008 with an interval of $[-0.008, 0.027]$. None of the ten replicates for GB, and none for LR. A single-attribute audit (17 groups) also finds no replicating group. The search is not simply underpowered: planted effects of 0.5 and 1.0 standard deviations are recovered in all 20 trials for both models, and effects of 0.25 in 55\% (GB) and 50\% (LR) of trials (Fig.~\ref{fig:subgroups}b). In null runs the procedure produces 0.3 (GB) and 0.6 (LR) false replications per run on average. The result is stable across $k$: for $k=3,4,5$ no group replicates; for $k=2$ one group per model replicates, with a lower interval bound barely above zero (0.003 for GB), which is in line with the false-flag rate of the null runs.
+
+\begin{table}[t]
+\caption{The ten GB subgroups with the highest risk-adjusted excess disagreement on the selection half, and their held-out estimates with 95\% bootstrap intervals (the numbers behind Fig.~\ref{fig:subgroups}a). No interval excludes zero.}
+\label{tab:top10}
+\centering
+\small
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Subgroup & $n_\text{sel}$ & Sel. & $n_\text{val}$ & Held-out [95\% CI] \\
+\midrule
+Hispanic, Female, 50--69 & 84 & 0.028 & 62 & 0.008 [$-$0.008, 0.027] \\
+Hispanic, Female, payer unk. & 68 & 0.022 & 84 & 0.009 [$-$0.008, 0.028] \\
+Female, 70--79, payer unk. & 86 & 0.022 & 115 & $-$0.001 [$-$0.015, 0.015] \\
+Hispanic, Female, Private/oth. & 39 & 0.021 & 21 & 0.031 [$-$0.009, 0.074] \\
+Black, Female, 70--79 & 45 & 0.019 & 47 & $-$0.007 [$-$0.027, 0.014] \\
+Race unk., Self-pay & 38 & 0.019 & 37 & 0.016 [$-$0.009, 0.043] \\
+50--69, Medicaid & 37 & 0.018 & 56 & $-$0.014 [$-$0.028, 0.001] \\
+Black, $<$50, payer unk. & 52 & 0.016 & 57 & 0.002 [$-$0.017, 0.023] \\
+White, 50--69, Private/oth. & 61 & 0.016 & 81 & $-$0.009 [$-$0.022, 0.007] \\
+Hispanic, 50--69, Private/oth. & 33 & 0.015 & 26 & 0.010 [$-$0.020, 0.043] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Explained test patients by recorded race: 30-day readmission rate, mean predicted risk (GB), and mean top-3 disagreement for GB (between, floor, excess) and LR (excess). ``Unknown'' is missing race in the source data.}
+\label{tab:race}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & & & & \multicolumn{3}{c}{GB} & LR \\
+\cmidrule(lr){5-7}\cmidrule(l){8-8}
+Race & $n$ & Readm. & Risk & $\bar D$ & $\bar F$ & $\bar E$ & $\bar E$ \\
+\midrule
+White & 1,000 & 0.103 & 0.113 & 0.083 & 0.055 & 0.028 & $-$0.003 \\
+Black & 800 & 0.126 & 0.116 & 0.085 & 0.057 & 0.028 & $-$0.001 \\
+Unknown & 671 & 0.072 & 0.098 & 0.071 & 0.048 & 0.023 & $-$0.001 \\
+Hispanic & 579 & 0.085 & 0.099 & 0.083 & 0.054 & 0.029 & $-$0.003 \\
+Other & 460 & 0.085 & 0.098 & 0.081 & 0.058 & 0.023 & 0.000 \\
+Asian & 200 & 0.110 & 0.106 & 0.065 & 0.048 & 0.017 & 0.001 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:top10} lists the numbers behind Fig.~\ref{fig:subgroups}a. Two patterns are typical of selection bias rather than real effects: every group's held-out estimate is lower than its selection score except one, Hispanic women with private or other insurance, whose validation half has only 21 patients and the widest interval; and the groups are small (33 to 86 patients on the selection half), which is where chance extremes are expected. Table~\ref{tab:race} gives the single-attribute view by race. For GB, mean excess disagreement lies between 0.023 and 0.029 for every group except Asian patients (0.017), the smallest group; none of these differences replicates in the single-attribute audit. For LR the excess is within 0.003 of zero in every group.
+
+What does predict disagreement is risk (Fig.~\ref{fig:risk}). For GB, mean excess disagreement is 0.011--0.014 in the two lowest predicted-risk deciles and 0.024--0.040 in the five deciles above 10\% risk, a two- to three-fold increase; the noise floor rises with risk as well. For LR, disagreement never exceeds the noise floor by more than 0.001 in any decile, so there is no excess to explain. Higher-risk patients are the ones a hospital would act on, so this is where explanation reliability matters most.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_risk}
+\caption{Mean between-method disagreement (line) by predicted-risk decile, split into noise floor (gray) and excess (purple).}
+\label{fig:risk}
+\end{figure}
+
+\textbf{Accuracy audits and explanation audits disagree.} The model is less accurate for several subgroups: on the full test set, GB's AUROC is 0.545 for Black patients aged 50--69 on Medicare, 0.548 for Black patients aged 80 and over, and 0.573 for patients over 80 with private or other insurance, versus 0.651 overall. None of the ten subgroups with the largest AUROC gaps appears among the ten with the highest disagreement, and across 125 subgroups the Spearman correlation between AUROC gap and excess disagreement is $-0.18$ (LR: overlap one, $+0.15$). Table~\ref{tab:perf} shows the five least accurate GB subgroups: their risk-adjusted excess disagreement is small, and every interval includes zero. An audit of accuracy alone therefore says little about explanation reliability, and vice versa.
+
+\begin{table}[t]
+\caption{The five GB subgroups with the lowest test AUROC (overall 0.651) and their mean risk-adjusted excess disagreement over all explained patients in the group, with 95\% bootstrap intervals. $n_\text{test}$: encounters in the full test set; $n_\text{exp}$: explained encounters.}
+\label{tab:perf}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Subgroup & $n_\text{test}$ & AUROC & $n_\text{exp}$ & Excess [95\% CI] \\
+\midrule
+Black, 50--69, Medicare & 489 & 0.545 & 59 & 0.016 [$-$0.006, 0.039] \\
+Black, 80+ & 609 & 0.548 & 86 & $-$0.002 [$-$0.016, 0.013] \\
+80+, Private/other & 436 & 0.573 & 36 & $-$0.017 [$-$0.034, 0.001] \\
+Black, Female, 80+ & 445 & 0.574 & 62 & $-$0.002 [$-$0.018, 0.016] \\
+Female, 80+, Medicare & 1,914 & 0.583 & 191 & $-$0.007 [$-$0.016, 0.004] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{How Visualization Helped: Usage Scenarios}
+\label{sec:helped}
+
+To answer RQ3 we walk through three analyses as an auditor would perform them, and for each contrast what the interface shows with what a standard notebook workflow (one SHAP run per patient, a summary plot, and a \texttt{groupby} table) shows. Controlled user studies were outside the scope of this course; these scenarios are a qualitative demonstration, not an evaluation with users.
+
+\textbf{Scenario 1: catching a false discovery (T2).} Sorting a \texttt{groupby} table by mean excess disagreement puts Hispanic women aged 50--69 at the top with a score of 0.028, the highest of all 191 groups and almost three standard deviations above the average group score; a notebook analyst would plausibly report it. In view A the same group's hollow circle sits far right, but its filled dot falls back to 0.008 and its gray interval crosses the dashed zero line (Fig.~\ref{fig:teaser}A). Because every row shows both marks on one axis, the pattern is visible for all ten groups at once: each held-out dot regresses toward zero. The encoding turns the abstract statistical point, that the top of a ranking is biased upward, into a picture, and prevents the false finding.
+
+\textbf{Scenario 2: exposing a confound (T3).} Selecting the same group highlights its patients in view B. They fall in every predicted-risk decile, so the group is not special by risk. At the same time, the stacked bands show that the orange excess band thickens toward higher risk (Fig.~\ref{fig:teaser}B). This pattern is invisible in tables organized by demographic attributes, which is exactly how subgroup audits are usually reported; it emerged here because the view places patients on the axis of a suspected confound. It motivated the risk-adjusted score used in view A.
+
+\textbf{Scenario 3: seeing explainer noise (T1, T4).} Figure~\ref{fig:caseD} shows patient \#636, a woman over 80 with a predicted risk of 16.8\%. All methods agree that prior inpatient visits are the main driver (about +6 to +7 points). Exact Shapley values then rank discharge destination (+1.6) and primary diagnosis ($-1.2$); LIME replaces discharge destination with the number of lab procedures. Because each method's top-3 set is identical across its three runs, the patient's noise floor is zero and this is real disagreement, which matters clinically: discharge destination points a care team toward post-discharge planning, and LIME omits it. The dot plot also shows why KernelSHAP is noisy: its three runs for discharge destination spread from about +1.4 to +2.2 points around the exact value, even though they keep the same top 3 here. In a notebook, a single SHAP bar chart per patient would show one clean set of bars, and neither the spread nor the disagreement would be visible.
+
+
+
+\begin{table}[t]
+\caption{What a standard notebook workflow and the linked views show for the same three questions.}
+\label{tab:notebook}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.19\columnwidth}>{\raggedright\arraybackslash}p{0.36\columnwidth}>{\raggedright\arraybackslash}p{0.39\columnwidth}@{}}
+\toprule
+Question & Notebook (one run, \texttt{groupby}, bar charts) & Linked views \\
+\midrule
+Which group is least reliable? & A sorted table; the top group looks twice as high as most others & View A: the held-out dot and interval fall back to zero for all ten groups \\
+Is it the group, or something else? & Not visible; tables are organized by demographics & View B: the group spans all risk levels, while excess rises with risk \\
+Are the methods really different? & One bar chart per method, no spread & View D: every run drawn; the floor separates noise from real differences \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{What the visualization contributed.} Table~\ref{tab:notebook} summarizes the comparison. Across the scenarios, the views did three things that the computed numbers alone did not. First, they made \emph{uncertainty and validation} part of the picture, so that the most tempting finding of the analysis was visibly unsupported. Second, they placed patients on the axis of a suspected \emph{confound}, which revealed the main positive finding, the dependence on risk. Third, by drawing every run instead of an average, they made the \emph{noise} that motivated the whole decomposition perceptible at the level of one patient. Linking the views connected these: an aggregate pattern in A or B could always be traced to the attributions of individual patients in D, which is how an auditor would build trust in, or doubt about, a summary number.
+
+\section{Discussion and Limitations}
+
+\textbf{Implications.} For practitioners comparing explanation methods, the noise floor is the first thing to measure: without it, GB disagreement is overstated about threefold, and LR would appear to have disagreement that is entirely sampling noise. Increasing the number of KernelSHAP samples, or averaging several runs, is a cheap way to reduce the floor. For fairness audits, our results caution against reporting the top of a subgroup ranking without held-out confirmation, and show that explanation reliability needs its own audit: the subgroups with the largest accuracy gaps were not those with the most disagreement. The dependence on predicted risk suggests reporting explanation reliability alongside each high-risk flag.
+
+\textbf{Responsible use of demographic attributes.} Race, sex and payer were kept out of the model on purpose and used only to audit it, so that any group difference in explanation reliability would come from how the model treats correlated clinical features rather than from a demographic input. The race categories are those recorded by the hospitals, and ``Unknown'' reflects missing data rather than a population. A null result in our audit does not show that the model is fair: it shows that, at the sample sizes available, no subgroup receives explanations that are measurably less reliable than average, and it says nothing about accuracy or calibration gaps, which Table~\ref{tab:perf} shows do exist. We therefore present the accuracy audit and the explanation audit side by side rather than as substitutes.
+
+\textbf{Limitations.} The data are from 1999--2008 and use ICD-9 codes; results may differ on modern records. We used 12 features so that exact Shapley values were tractable; with many more features, methods would differ more and an exact reference would be unavailable. We implemented KernelSHAP and LIME ourselves to guarantee a shared value function; LIME's binary representation differs from the default tabular sampler of the \texttt{lime} package, and the reference distribution was a fixed set of 30 training patients. Three runs per method give a coarse per-patient floor. Small groups, such as the 200 Asian test encounters, yield wide intervals, so our null result rules out moderate effects (0.5 standard deviations) but not small ones. Top-$k$ agreement ignores attribution signs and magnitudes, although a rank-based metric gave the same conclusion. The usage scenarios are illustrations by the author, not a user evaluation. Relative to the proposal, we replaced XGBoost and the SHAP and LIME libraries with scikit-learn gradient boosting and our own implementations, built the interface as a standalone D3 page rather than a notebook widget, and did not implement the optional topology view.
+
+\textbf{Future work.} The most important open question is \emph{why} higher-risk patients receive less reliable explanations; candidate explanations include stronger feature interactions and attributions that are more evenly spread across features. Other directions are adding a MOUNTAINEER-style topology view~\cite{solunke2024} to test whether high-disagreement patients cluster in explanation space, repeating the audit on a dataset with larger demographic groups and on other model classes, comparing sign-aware disagreement metrics, and structured feedback sessions with clinicians and model auditors.
+
+\section{Conclusion}
+
+We asked whether some patients receive less reliable explanations from a clinical risk model. Measuring the explainers' own noise showed that two-thirds of apparent disagreement between SHAP-style methods and LIME is run-to-run variability. A validated subgroup search found no demographic subgroup with reliably worse explanations, but showed that explanations become less reliable as predicted risk rises, independently of where the model is least accurate. The linked views were integral to reaching these conclusions: they exposed a false discovery, a confound, and hidden noise that a standard notebook workflow does not show.
+
+\section*{Supplemental Materials}
+All code, the data download script, the analysis outputs behind every number and the D3 interface are in the project's GitHub repository (\url{https://github.com/osheenk1999/same-prediction-different-story}). Its README gives one command that reproduces every figure and table. The interface runs in any browser at \url{https://osheenk1999.github.io/same-prediction-different-story/viz/}, and \texttt{viz/index.html} in the repository also works offline.
+
+\section*{Figure Credits}
+All figures were created by the author for this paper. Figures~\ref{fig:teaser} and~\ref{fig:caseD} are screenshots of the author's D3 interface; the data are from the Diabetes 130-US Hospitals dataset~\cite{strack2014}, available from the UCI Machine Learning Repository under a CC BY 4.0 license.
+
+\acknowledgments{This project was completed for DS-GA 3001 (Visualization for Machine Learning) at the NYU Center for Data Science. Team 20 has one member, who carried out all parts of the work: research question, data pipeline, models and explanation methods, analysis and validation, the D3 interface, and the paper.}
+
+\bibliographystyle{abbrv-doi-hyperref}
+\bibliography{references}
+
+\end{document}
