@@ -1,14 +1,11 @@
-"""Intersectional subgroup search on explanation disagreement.
+"""Intersectional subgroup search on (excess) explanation disagreement.
 
-Design (response to feedback point 4):
-  * The ranking is EXPLORATORY. Subgroups overlap and are chosen adaptively, so
-    we do not claim FDR control over the search.
-  * Selection and confirmation use different patients: subgroups are ranked on
-    the selection half of the test set, and the top-N are re-estimated, with
-    bootstrap CIs, on the held-out validation half.
-  * Confound control: a subgroup's expected disagreement is computed from its
-    own mix of predicted-risk deciles, so a group is not flagged just because
-    its patients sit in a high-disagreement risk range.
+* Confound control: each patient's score is residualized against the mean of
+  its predicted-risk decile, so a group is not flagged just because its
+  patients sit in a high-disagreement risk range.
+* The ranking is EXPLORATORY and computed on the selection half only. The
+  top-N subgroups are re-estimated on the held-out validation half (disjoint
+  patients) with bootstrap 95% CIs. No FDR claim is made over the search.
 """
 from __future__ import annotations
 
@@ -18,63 +15,52 @@ import numpy as np
 import pandas as pd
 
 
-def risk_deciles(p: np.ndarray) -> np.ndarray:
-    return pd.qcut(p, 10, labels=False, duplicates="drop")
+def risk_residual(score: np.ndarray, p: np.ndarray, n_bins: int = 10) -> np.ndarray:
+    dec = pd.qcut(p, n_bins, labels=False, duplicates="drop")
+    return score - pd.Series(score).groupby(dec).transform("mean").to_numpy()
 
 
-def expected_by_risk(D: np.ndarray, decile: np.ndarray) -> np.ndarray:
-    """Per-patient expected disagreement = mean D in that patient's risk decile."""
-    s = pd.Series(D).groupby(decile).transform("mean")
-    return s.to_numpy()
-
-
-def enumerate_subgroups(meta: pd.DataFrame, attrs, max_order: int = 3,
-                        min_size: int = 50):
-    """Yield (description, boolean mask) for all conjunctions up to max_order."""
+def enumerate_masks(meta: pd.DataFrame, attrs, max_order=3, min_size=30):
+    meta = meta.reset_index(drop=True)
     for r in range(1, max_order + 1):
         for cols in combinations(attrs, r):
-            for vals, idx in meta.groupby(list(cols)).groups.items():
+            for vals, idx in meta.groupby(list(cols)).indices.items():
                 if len(idx) < min_size:
                     continue
                 vals = vals if isinstance(vals, tuple) else (vals,)
-                desc = " & ".join(f"{c}={v}" for c, v in zip(cols, vals))
-                mask = np.zeros(len(meta), dtype=bool)
-                mask[meta.index.get_indexer(idx)] = True
-                yield desc, mask
+                yield " & ".join(f"{c}={v}" for c, v in zip(cols, vals)), r, idx
 
 
-def score_subgroups(meta, D, p, attrs, **kw) -> pd.DataFrame:
-    """Excess disagreement per subgroup = mean(D - E[D | risk decile])."""
-    resid = D - expected_by_risk(D, risk_deciles(p))
-    rows = []
-    for desc, m in enumerate_subgroups(meta.reset_index(drop=True), attrs, **kw):
-        rows.append({"subgroup": desc, "n": int(m.sum()),
-                     "excess": resid[m].mean(), "order": desc.count("&") + 1})
-    return pd.DataFrame(rows).sort_values("excess", ascending=False,
+def mask_for(meta: pd.DataFrame, desc: str) -> np.ndarray:
+    m = np.ones(len(meta), bool)
+    for term in desc.split(" & "):
+        c, v = term.split("=", 1)
+        m &= meta[c].astype(str).to_numpy() == v
+    return m
+
+
+def rank(meta, resid, attrs, **kw) -> pd.DataFrame:
+    rows = [{"subgroup": d, "order": r, "n_sel": len(i), "score_sel": resid[i].mean()}
+            for d, r, i in enumerate_masks(meta, attrs, **kw)]
+    return pd.DataFrame(rows).sort_values("score_sel", ascending=False,
                                           ignore_index=True)
 
 
-def bootstrap_ci(x: np.ndarray, n_boot: int = 2000, seed: int = 0):
+def bootstrap_ci(x, n_boot=2000, seed=0):
     rng = np.random.default_rng(seed)
-    bs = rng.choice(x, size=(n_boot, len(x)), replace=True).mean(axis=1)
-    return float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5))
+    bs = x[rng.integers(0, len(x), (n_boot, len(x)))].mean(1)
+    return np.percentile(bs, 2.5), np.percentile(bs, 97.5)
 
 
-def validate(top: pd.DataFrame, meta_val, D_val, p_val, n_top: int = 10):
-    """Re-estimate the top-N selected subgroups on held-out patients."""
-    meta_val = meta_val.reset_index(drop=True)
-    resid = D_val - expected_by_risk(D_val, risk_deciles(p_val))
+def validate(ranked, meta_val, resid_val, n_top=10, min_val=15):
     out = []
-    for _, row in top.head(n_top).iterrows():
-        m = np.ones(len(meta_val), dtype=bool)
-        for term in row["subgroup"].split(" & "):
-            c, v = term.split("=", 1)
-            m &= meta_val[c].astype(str).to_numpy() == v
-        if m.sum() < 10:
-            out.append({**row, "n_val": int(m.sum()), "excess_val": np.nan,
-                        "ci_lo": np.nan, "ci_hi": np.nan})
+    for _, r in ranked.head(n_top).iterrows():
+        m = mask_for(meta_val, r["subgroup"])
+        if m.sum() < min_val:
+            out.append({**r, "n_val": int(m.sum()), "score_val": np.nan,
+                        "ci_lo": np.nan, "ci_hi": np.nan, "replicates": False})
             continue
-        lo, hi = bootstrap_ci(resid[m])
-        out.append({**row, "n_val": int(m.sum()), "excess_val": resid[m].mean(),
-                    "ci_lo": lo, "ci_hi": hi, "replicates": lo > 0})
+        lo, hi = bootstrap_ci(resid_val[m])
+        out.append({**r, "n_val": int(m.sum()), "score_val": resid_val[m].mean(),
+                    "ci_lo": lo, "ci_hi": hi, "replicates": bool(lo > 0)})
     return pd.DataFrame(out)
