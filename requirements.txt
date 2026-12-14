@@ -1,9 +1,7 @@
-numpy
-pandas
-scikit-learn
-scipy
-xgboost
-shap
-lime
-anywidget
-pytest
+# Tested with Python 3.13
+numpy>=2.0        # tested 2.5.3
+pandas>=2.0       # tested 3.0.5
+scipy>=1.10       # tested 1.18.1
+scikit-learn>=1.4 # tested 1.9.1
+matplotlib>=3.7   # tested 3.11.2 (paper figures)
+pytest>=7         # tested 9.1.1 (tests)
