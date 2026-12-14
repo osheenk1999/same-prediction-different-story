@@ -1,0 +1,300 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Same Prediction, Different Story</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: an analyst's console. Summary strip on top, then ranking (A) beside
+   the risk view (B), then the patient drill-down (D) full width. */
+:root {
+  --bg: #f5f6f8; --panel: #ffffff; --ink: #1b2230; --muted: #5d6776; --line: #dde1e7;
+  --accent: #2f5d8a;      /* selection / interaction */
+  --alarm: #c2410c;       /* disagreement that replicates */
+  --quiet: #9aa3af;       /* did not replicate / context */
+  --exact: #1b2230; --kernel: #2f7d6d; --lime: #b5651d;
+  --floor: #d9dee6; --excess: #f0b48a;
+  --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161d; --panel: #1a2029; --ink: #e6e9ee; --muted: #9aa4b2; --line: #2c3440;
+  --accent: #7fb0e0; --alarm: #f28b54; --quiet: #6b7482;
+  --exact: #e6e9ee; --kernel: #5cc2ab; --lime: #e7a25e;
+  --floor: #2f3845; --excess: #8a4a26; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12161d; --panel: #1a2029; --ink: #e6e9ee; --muted: #9aa4b2; --line: #2c3440;
+  --accent: #7fb0e0; --alarm: #f28b54; --quiet: #6b7482;
+  --exact: #e6e9ee; --kernel: #5cc2ab; --lime: #e7a25e;
+  --floor: #2f3845; --excess: #8a4a26; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px; }
+.wrap { max-width: 1320px; margin: 0 auto; display: grid; gap: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+h1 { font-size: 1.6rem; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 2px 0 0; max-width: 70ch; }
+.toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.toggle button { font: inherit; border: 0; background: transparent; color: var(--ink); padding: 7px 14px; cursor: pointer; }
+.toggle button[aria-pressed="true"] { background: var(--accent); color: var(--panel); font-weight: 600; }
+.toggle button:focus-visible, .btn:focus-visible, tr:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.stat .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.stat .v { font-family: var(--mono); font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.stat .n { font-size: 12px; color: var(--muted); }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+.panel h2 { font-size: 0.95rem; margin: 0; display: flex; gap: 8px; align-items: baseline; }
+.tag { font-family: var(--mono); font-size: 11px; color: var(--panel); background: var(--ink); border-radius: 4px; padding: 1px 6px; }
+.hint { color: var(--muted); font-size: 12.5px; margin: 4px 0 8px; }
+svg { display: block; max-width: 100%; height: auto; font-family: var(--sans); }
+svg text { fill: var(--muted); font-size: 11px; }
+.axis path, .axis line { stroke: var(--line); }
+.chart-x { overflow-x: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); align-items: center; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.selbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.chip { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+.btn { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.dgrid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); gap: 16px; }
+@media (max-width: 900px) { .dgrid { grid-template-columns: minmax(0, 1fr); } }
+.tablewrap { max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--bg); }
+tbody tr.on { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.num { font-family: var(--mono); text-align: right; }
+.reasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.reason { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.reason .m { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+.reason ol { margin: 4px 0 0; padding-left: 18px; }
+.foot { color: var(--muted); font-size: 12px; max-width: 110ch; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Same Prediction, Different Story</h1>
+      <p class="sub">Which patients get unreliable explanations from a 30-day readmission model? Diabetes 130-US Hospitals, explained with exact Shapley values, KernelSHAP and LIME.</p>
+    </div>
+    <div class="toggle" role="group" aria-label="Model">
+      <button id="m-gb" aria-pressed="true">Gradient boosting</button>
+      <button id="m-lr" aria-pressed="false">Logistic regression</button>
+    </div>
+  </header>
+
+  <section class="strip" id="strip"></section>
+
+  <div class="grid2">
+    <section class="panel">
+      <h2><span class="tag">A</span>Subgroups with the most unreliable explanations</h2>
+      <p class="hint">Top 10 subgroups ranked on the <b>selection half</b> (hollow), then re-measured on <b>held-out patients</b> with a 95% bootstrap CI (filled). Score: excess disagreement above the noise floor, adjusted for predicted risk. Click a row to select it.</p>
+      <div class="chart-x"><svg id="va"></svg></div>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--alarm)"></span>replicates on held-out data</span>
+        <span><span class="sw" style="background:var(--quiet)"></span>does not replicate</span>
+      </div>
+    </section>
+    <section class="panel">
+      <h2><span class="tag">B</span>Is it just the risk level?</h2>
+      <p class="hint">Each dot is a patient. Shaded bands show mean disagreement per predicted-risk decile, split into the <b>noise floor</b> (explainers disagreeing with themselves) and <b>excess</b>. Drag to brush a risk range.</p>
+      <div class="chart-x"><svg id="vb"></svg></div>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--floor)"></span>noise floor</span>
+        <span><span class="sw" style="background:var(--excess)"></span>excess disagreement</span>
+        <span><span class="sw" style="background:var(--accent)"></span>selected subgroup</span>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2><span class="tag">D</span>Patient drill-down</h2>
+    <div class="selbar" style="margin:6px 0 10px">
+      <span>Showing:</span><span class="chip" id="selchip">all explained patients</span>
+      <button class="btn" id="clear">Clear selection</button>
+    </div>
+    <div class="dgrid">
+      <div>
+        <p class="hint" style="margin-top:0">Patients in the current selection, highest excess disagreement first.</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>#</th><th>Race</th><th>Sex</th><th>Age</th><th>Payer</th><th class="num">Risk</th><th class="num">Excess</th></tr></thead>
+          <tbody id="plist"></tbody>
+        </table></div>
+      </div>
+      <div>
+        <div class="reasons" id="reasons"></div>
+        <div class="chart-x"><svg id="vd"></svg></div>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--exact)"></span>exact Shapley</span>
+          <span><span class="sw" style="background:var(--kernel)"></span>KernelSHAP (3 seeds)</span>
+          <span><span class="sw" style="background:var(--lime)"></span>LIME (3 seeds)</span>
+          <span>bold label = in that method's top 3</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot">Data: Diabetes 130-US Hospitals (Strack et al., 2014), patient-level 70/30 split. Race, sex and payer are audit attributes only and are not model inputs. Disagreement = 1 &minus; top-3 feature agreement (Krishna et al., 2024). Attributions are in probability points. Osheen Kaul, DS-GA 3001, NYU CDS, Fall 2026.</p>
+</div>
+
+<script src="d3.v7.min.js"></script>
+<script src="data_lr.js"></script><script src="data_gb.js"></script>
+<script>
+let D, F;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const ATTR = { race: "race", sex: "sex", age_band: "age", payer: "payer" };
+let M = "gb", selGroup = null, brush = null, selPatient = null;
+
+function matches(p, desc) {
+  return desc.split(" & ").every(t => { const [c, v] = t.split("="); return String(p[ATTR[c]]) === v; });
+}
+function pretty(desc) {
+  return desc.split(" & ").map(t => t.split("=")[1]).join(" · ");
+}
+function current() {
+  let ps = D.models[M].patients;
+  if (selGroup) ps = ps.filter(p => matches(p, selGroup));
+  if (brush) ps = ps.filter(p => p.p >= brush[0] && p.p <= brush[1]);
+  return ps;
+}
+
+function strip() {
+  const m = D.models[M], s = m.summary, rep = m.ranking.filter(r => r.rep).length;
+  const cells = [
+    ["Test AUROC", m.auroc.toFixed(3), "typical for this dataset"],
+    ["Between-method disagreement", s.mean_between.toFixed(3), "1 − top-3 agreement, mean"],
+    ["Noise floor", s.mean_floor.toFixed(3), "same method, different seeds"],
+    ["Excess disagreement", s.mean_excess.toFixed(3), "between − floor"],
+    ["Top-10 that replicate", rep + " / 10", "on held-out patients"],
+  ];
+  d3.select("#strip").selectAll(".stat").data(cells).join("div").attr("class", "stat")
+    .html(d => `<div class="k">${d[0]}</div><div class="v">${d[1]}</div><div class="n">${d[2]}</div>`);
+}
+
+function viewA() {
+  const rows = D.models[M].ranking, W = 600, rh = 30, L = 250, R = 20, T = 22, B = 30;
+  const H = T + B + rh * rows.length;
+  const svg = d3.select("#va").attr("viewBox", `0 0 ${W} ${H}`).attr("width", W);
+  svg.selectAll("*").remove();
+  const vals = rows.flatMap(r => [r.sel, r.lo, r.hi]).filter(v => v != null);
+  const x = d3.scaleLinear().domain([Math.min(-0.02, d3.min(vals)), d3.max(vals)]).nice().range([L, W - R]);
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - B})`).call(d3.axisBottom(x).ticks(5));
+  svg.append("text").attr("x", W - R).attr("y", H - 2).attr("text-anchor", "end").text("risk-adjusted excess disagreement");
+  svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", T - 6).attr("y2", H - B)
+    .attr("stroke", css("--muted")).attr("stroke-dasharray", "3,3");
+  const g = svg.selectAll("g.r").data(rows).join("g").attr("class", "r")
+    .attr("transform", (d, i) => `translate(0,${T + i * rh + rh / 2})`).style("cursor", "pointer")
+    .on("click", (e, d) => { selGroup = selGroup === d.subgroup ? null : d.subgroup; selPatient = null; update(); });
+  g.append("rect").attr("x", 0).attr("y", -rh / 2).attr("width", W).attr("height", rh)
+    .attr("fill", d => d.subgroup === selGroup ? css("--bg") : "transparent");
+  g.append("text").attr("x", L - 10).attr("dy", "0.35em").attr("text-anchor", "end")
+    .style("fill", css("--ink")).style("font-weight", d => d.subgroup === selGroup ? 700 : 400)
+    .text(d => `${pretty(d.subgroup)}  (n=${d.n_sel}/${d.n_val})`);
+  const col = d => d.rep ? css("--alarm") : css("--quiet");
+  g.filter(d => d.lo != null).append("line").attr("x1", d => x(d.lo)).attr("x2", d => x(d.hi))
+    .attr("stroke", col).attr("stroke-width", 2.5);
+  g.filter(d => d.val != null).append("circle").attr("cx", d => x(d.val)).attr("r", 5).attr("fill", col);
+  g.append("circle").attr("cx", d => x(d.sel)).attr("r", 4.5).attr("fill", css("--panel"))
+    .attr("stroke", css("--ink")).attr("stroke-width", 1.3);
+  svg.append("text").attr("x", L).attr("y", 12).text("○ selection half   ● held-out estimate with 95% CI");
+}
+
+function viewB() {
+  const m = D.models[M], W = 560, H = 330, L = 46, R = 14, T = 12, B = 40;
+  const svg = d3.select("#vb").attr("viewBox", `0 0 ${W} ${H}`).attr("width", W);
+  svg.selectAll("*").remove();
+  const ps = m.patients;
+  const x = d3.scaleLog().domain([d3.quantile(ps.map(p => p.p).sort(d3.ascending), 0.002), d3.max(ps, p => p.p)]).nice().range([L, W - R]).clamp(true);
+  const y = d3.scaleLinear().domain([-0.4, 0.6]).range([H - B, T]).clamp(true);
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - B})`).call(d3.axisBottom(x).ticks(6, ".0%"));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${L},0)`).call(d3.axisLeft(y).ticks(6));
+  svg.append("text").attr("x", W - R).attr("y", H - 6).attr("text-anchor", "end").text("predicted 30-day readmission risk (log scale)");
+  svg.append("text").attr("transform", "rotate(-90)").attr("x", -T).attr("y", 12).attr("text-anchor", "end").text("disagreement");
+  svg.append("line").attr("x1", L).attr("x2", W - R).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", css("--line"));
+  const inSel = p => selGroup && matches(p, selGroup);
+  const jit = d3.randomNormal.source(d3.randomLcg(42))(0, 0.018);
+  const dots = ps.map(p => ({ p, jy: p.e + jit() }));
+  svg.append("g").selectAll("circle").data(dots.filter(d => !inSel(d.p))).join("circle")
+    .attr("cx", d => x(d.p.p)).attr("cy", d => y(d.jy)).attr("r", 1.6)
+    .attr("fill", css("--muted")).attr("opacity", selGroup ? 0.12 : 0.28);
+  svg.append("g").selectAll("circle").data(dots.filter(d => inSel(d.p))).join("circle")
+    .attr("cx", d => x(d.p.p)).attr("cy", d => y(d.jy)).attr("r", 2.6)
+    .attr("fill", css("--accent")).attr("opacity", 0.85);
+  const dec = m.deciles;
+  svg.append("path").datum(dec).attr("fill", css("--floor")).attr("opacity", 0.92).attr("stroke", css("--muted")).attr("stroke-width", 1)
+    .attr("d", d3.area().x(d => x(d.p)).y0(y(0)).y1(d => y(d.f)).curve(d3.curveMonotoneX));
+  svg.append("path").datum(dec).attr("fill", css("--excess")).attr("opacity", 0.95).attr("stroke", css("--alarm")).attr("stroke-width", 1.5)
+    .attr("d", d3.area().x(d => x(d.p)).y0(d => y(d.f)).y1(d => y(d.b)).curve(d3.curveMonotoneX));
+  svg.append("text").attr("x", L + 6).attr("y", y(-0.36)).text("dots: excess disagreement per patient (bands: decile means)");
+  const br = d3.brushX().extent([[L, T], [W - R, H - B]])
+    .on("end", e => { brush = e.selection ? e.selection.map(x.invert) : null; selPatient = null; updateList(); });
+  const bg = svg.append("g").call(br);
+  if (brush) bg.call(br.move, brush.map(x));
+}
+
+function updateList() {
+  const ps = current().slice().sort((a, b) => b.e - a.e);
+  const lab = [selGroup ? pretty(selGroup) : null, brush ? `risk ${(brush[0]*100).toFixed(1)}–${(brush[1]*100).toFixed(1)}%` : null].filter(Boolean);
+  d3.select("#selchip").text((lab.length ? lab.join(" + ") : "all explained patients") + ` · ${ps.length} patients`);
+  if (!selPatient || !ps.includes(selPatient)) selPatient = ps[0] || null;
+  const tr = d3.select("#plist").selectAll("tr").data(ps.slice(0, 300), d => d.i).join("tr")
+    .attr("tabindex", 0).classed("on", d => d === selPatient)
+    .on("click", (e, d) => { selPatient = d; updateList(); })
+    .on("keydown", (e, d) => { if (e.key === "Enter") { selPatient = d; updateList(); } });
+  tr.html(d => `<td class="num">${d.i}</td><td>${d.race}</td><td>${d.sex}</td><td>${d.age}</td><td>${d.payer}</td>` +
+    `<td class="num">${(d.p * 100).toFixed(1)}%</td><td class="num">${d.e.toFixed(2)}</td>`);
+  viewD();
+}
+
+function top3(a) { return a.map((v, j) => [Math.abs(v), j]).sort((u, w) => w[0] - u[0]).slice(0, 3).map(d => d[1]); }
+function mean(rows) { return rows[0].map((_, j) => d3.mean(rows, r => r[j])); }
+
+function viewD() {
+  const p = selPatient, svg = d3.select("#vd");
+  svg.selectAll("*").remove();
+  if (!p) { d3.select("#reasons").html("<p class='hint'>No patients in this selection.</p>"); return; }
+  const methods = [["Exact Shapley", p.ex, "--exact"], ["KernelSHAP", mean(p.ks), "--kernel"], ["LIME", mean(p.li), "--lime"]];
+  d3.select("#reasons").html(
+    `<div class="reason"><div class="m">Patient #${p.i}</div>${p.race}, ${p.sex}, ${p.age}, ${p.payer}<br>` +
+    `Predicted risk <b>${(p.p*100).toFixed(1)}%</b> · ${p.y ? "readmitted" : "not readmitted"} in 30 days<br>` +
+    `Disagreement ${p.b.toFixed(2)} = floor ${p.f.toFixed(2)} + excess ${p.e.toFixed(2)}</div>` +
+    methods.map(([n, a, c]) => `<div class="reason"><div class="m" style="color:var(${c})">${n}: top 3 reasons</div><ol>` +
+      top3(a).map(j => `<li>${F[j]} <span style="color:var(--muted)">(${a[j] >= 0 ? "+" : "−"}${Math.abs(a[j]*100).toFixed(1)} pts)</span></li>`).join("") + "</ol></div>").join(""));
+  const W = 640, rh = 24, L = 170, R = 16, T = 8, B = 30, H = T + B + rh * F.length;
+  svg.attr("viewBox", `0 0 ${W} ${H}`).attr("width", W);
+  const all = [...p.ex, ...p.ks.flat(), ...p.li.flat()];
+  const ext = d3.max(all, v => Math.abs(v)) || 0.01;
+  const x = d3.scaleLinear().domain([-ext, ext]).nice().range([L, W - R]);
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - B})`).call(d3.axisBottom(x).ticks(6).tickFormat(v => (v*100).toFixed(1)));
+  svg.append("text").attr("x", W - R).attr("y", H - 2).attr("text-anchor", "end").text("attribution (percentage points of risk)");
+  svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", T).attr("y2", H - B).attr("stroke", css("--line"));
+  const tops = methods.map(m => new Set(top3(m[1])));
+  const anyTop = j => tops.some(s => s.has(j)), allTop = j => tops.every(s => s.has(j));
+  F.forEach((f, j) => {
+    const yy = T + j * rh + rh / 2;
+    svg.append("line").attr("x1", L).attr("x2", W - R).attr("y1", yy).attr("y2", yy).attr("stroke", css("--line")).attr("stroke-dasharray", "1,3");
+    svg.append("text").attr("x", L - 8).attr("y", yy).attr("dy", "0.35em").attr("text-anchor", "end")
+      .style("fill", css("--ink")).style("font-weight", anyTop(j) ? 700 : 400)
+      .text(f + (anyTop(j) && !allTop(j) ? " *" : ""));
+    p.ks.forEach(r => svg.append("circle").attr("cx", x(r[j])).attr("cy", yy - 5).attr("r", 3.2).attr("fill", css("--kernel")).attr("opacity", 0.85));
+    p.li.forEach(r => svg.append("path").attr("d", d3.symbol(d3.symbolTriangle, 34)()).attr("transform", `translate(${x(r[j])},${yy + 5})`).attr("fill", css("--lime")).attr("opacity", 0.85));
+    svg.append("path").attr("d", d3.symbol(d3.symbolDiamond, 52)()).attr("transform", `translate(${x(p.ex[j])},${yy})`).attr("fill", css("--exact"));
+  });
+  svg.append("text").attr("x", 4).attr("y", H - 2).text("* top 3 for some methods but not all");
+}
+
+function update() { strip(); viewA(); viewB(); updateList(); }
+for (const k of ["gb", "lr"]) d3.select("#m-" + k).on("click", () => {
+  M = k; selGroup = null; brush = null; selPatient = null;
+  d3.selectAll(".toggle button").attr("aria-pressed", "false"); d3.select("#m-" + k).attr("aria-pressed", "true"); update();
+});
+d3.select("#clear").on("click", () => { selGroup = null; brush = null; selPatient = null; update(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", update);
+function start(data) { D = data; F = D.features; update(); }
+if (window.DATA) start(window.DATA);
+else fetch("data.json").then(r => r.json()).then(start).catch(() => { document.querySelector("#strip").textContent = "Could not load data.json next to this page."; });
+</script>
+</html>
