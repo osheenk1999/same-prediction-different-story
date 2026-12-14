@@ -1,0 +1,390 @@
+{
+ "lr": {
+  "auroc": 0.6452581284818619,
+  "n_test": 29623,
+  "n_explained": 3710,
+  "mean_between": 0.01588965425443413,
+  "mean_floor": 0.01761006289308177,
+  "mean_excess": -0.0017204086386476375,
+  "pair_agreement": {
+   "exact-kernel": 0.9863432165318957,
+   "exact-lime": 0.9855645402815214,
+   "kernel-lime": 0.9804232804232804
+  },
+  "within_agreement": {
+   "kernel": 0.980742737346511,
+   "lime": 0.9840371368673255
+  },
+  "n_ranked": 191,
+  "top10_validated": [
+   {
+    "subgroup": "race=Asian & payer=Unknown",
+    "order": 2,
+    "n_sel": 33,
+    "score_sel": 0.012379964161934822,
+    "n_val": 35,
+    "score_val": -0.002720613053047922,
+    "ci_lo": -0.009420675328132672,
+    "ci_hi": 0.003446379250512226,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Asian & sex=Male",
+    "order": 2,
+    "n_sel": 42,
+    "score_sel": 0.011484444697981697,
+    "n_val": 60,
+    "score_val": 0.0014993954721418026,
+    "ci_lo": -0.005985844897008426,
+    "ci_hi": 0.010985616119263922,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Other & age_band=80+",
+    "order": 2,
+    "n_sel": 30,
+    "score_sel": 0.010761705101327752,
+    "n_val": 22,
+    "score_val": -0.0025048326935119387,
+    "ci_lo": -0.013760414114187712,
+    "ci_hi": 0.0054082491582491685,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Unknown & sex=Female & age_band=80+",
+    "order": 3,
+    "n_sel": 39,
+    "score_sel": 0.010509057678869003,
+    "n_val": 54,
+    "score_val": 0.0017978695476948414,
+    "ci_lo": -0.007935622096756514,
+    "ci_hi": 0.013757391755004149,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Other & payer=Medicare",
+    "order": 2,
+    "n_sel": 47,
+    "score_sel": 0.007750653675984873,
+    "n_val": 47,
+    "score_val": 0.0002803744273033705,
+    "ci_lo": -0.005160748004987275,
+    "ci_hi": 0.006786539124622891,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Unknown & age_band=70-79 & payer=Medicare",
+    "order": 3,
+    "n_sel": 41,
+    "score_sel": 0.0073079017702426235,
+    "n_val": 44,
+    "score_val": 0.00657783283569447,
+    "ci_lo": -0.008441813689455211,
+    "ci_hi": 0.023827958379845183,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Unknown & sex=Female & payer=Medicare",
+    "order": 3,
+    "n_sel": 60,
+    "score_sel": 0.007072421328186529,
+    "n_val": 79,
+    "score_val": 0.008425128757904816,
+    "ci_lo": -0.0031433219644747493,
+    "ci_hi": 0.020650695505404524,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Black & sex=Female & age_band=80+",
+    "order": 3,
+    "n_sel": 36,
+    "score_sel": 0.006106748157761438,
+    "n_val": 26,
+    "score_val": -0.0002188587094247444,
+    "ci_lo": -0.0032980631644153676,
+    "ci_hi": 0.0016274736793604765,
+    "replicates": false
+   },
+   {
+    "subgroup": "sex=Male & age_band=50-69 & payer=Medicare",
+    "order": 3,
+    "n_sel": 59,
+    "score_sel": 0.0052966454202996215,
+    "n_val": 83,
+    "score_val": -0.0029431893491907147,
+    "ci_lo": -0.005849037559843053,
+    "ci_hi": -0.00020887182552712318,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Other & sex=Male & payer=Unknown",
+    "order": 3,
+    "n_sel": 49,
+    "score_sel": 0.005227847353376816,
+    "n_val": 60,
+    "score_val": 0.0035134715428216533,
+    "ci_lo": -0.0010778343482746,
+    "ci_hi": 0.008939823134005528,
+    "replicates": false
+   }
+  ],
+  "n_replicated": 0,
+  "hidden_from_single_attr": [],
+  "perf_top10": [
+   {
+    "subgroup": "race=Black & age_band=50-69 & payer=Medicare",
+    "auroc": 0.5481277098935751,
+    "gap": 0.09713041858828686
+   },
+   {
+    "subgroup": "age_band=80+ & payer=Private/other",
+    "auroc": 0.5518956274623781,
+    "gap": 0.09336250101948385
+   },
+   {
+    "subgroup": "race=Black & age_band=80+",
+    "auroc": 0.5536768652710682,
+    "gap": 0.09158126321079374
+   },
+   {
+    "subgroup": "sex=Female & age_band=80+ & payer=Medicare",
+    "auroc": 0.5642340298810082,
+    "gap": 0.08102409860085369
+   },
+   {
+    "subgroup": "race=White & sex=Female & age_band=80+",
+    "auroc": 0.5654243900312748,
+    "gap": 0.07983373845058717
+   },
+   {
+    "subgroup": "sex=Female & age_band=80+",
+    "auroc": 0.5720164765141401,
+    "gap": 0.07324165196772181
+   },
+   {
+    "subgroup": "sex=Female & age_band=80+ & payer=Unknown",
+    "auroc": 0.5815051430408229,
+    "gap": 0.06375298544103902
+   },
+   {
+    "subgroup": "race=White & age_band=80+ & payer=Private/other",
+    "auroc": 0.5819829424307037,
+    "gap": 0.06327518605115823
+   },
+   {
+    "subgroup": "race=Black & sex=Female & age_band=80+",
+    "auroc": 0.5827560873215786,
+    "gap": 0.06250204116028335
+   },
+   {
+    "subgroup": "age_band=80+",
+    "auroc": 0.5851628931357287,
+    "gap": 0.06009523534613326
+   }
+  ],
+  "overlap_top10_dis_vs_perf": 1,
+  "spearman_perfgap_vs_disagreement": 0.14752688172043008,
+  "n_subgroups_compared": 125,
+  "planting_recall_at10": {
+   "0.25": 0.5,
+   "0.5": 1.0,
+   "1.0": 1.0
+  },
+  "null_false_flags_mean": 0.6,
+  "null_false_flags_max": 3
+ },
+ "gb": {
+  "auroc": 0.6507765381549717,
+  "n_test": 29623,
+  "n_explained": 3710,
+  "mean_between": 0.07995407806728565,
+  "mean_floor": 0.05383348307876612,
+  "mean_excess": 0.02612059498851952,
+  "pair_agreement": {
+   "exact-kernel": 0.9485175202156334,
+   "exact-lime": 0.9123390236597783,
+   "kernel-lime": 0.8992812219227314
+  },
+  "within_agreement": {
+   "kernel": 0.9288110212638514,
+   "lime": 0.9635220125786165
+  },
+  "n_ranked": 191,
+  "top10_validated": [
+   {
+    "subgroup": "race=Hispanic & sex=Female & age_band=50-69",
+    "order": 3,
+    "n_sel": 84,
+    "score_sel": 0.027958026909808892,
+    "n_val": 62,
+    "score_val": 0.008445052013727212,
+    "ci_lo": -0.00839161463147058,
+    "ci_hi": 0.02718449200874642,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Hispanic & sex=Female & payer=Unknown",
+    "order": 3,
+    "n_sel": 68,
+    "score_sel": 0.021925716478065727,
+    "n_val": 84,
+    "score_val": 0.00906098521402505,
+    "ci_lo": -0.007922216755325484,
+    "ci_hi": 0.02848181900293311,
+    "replicates": false
+   },
+   {
+    "subgroup": "sex=Female & age_band=70-79 & payer=Unknown",
+    "order": 3,
+    "n_sel": 86,
+    "score_sel": 0.021826460907929408,
+    "n_val": 115,
+    "score_val": -0.0007320887824032449,
+    "ci_lo": -0.01473617676037693,
+    "ci_hi": 0.014629463245815445,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Hispanic & sex=Female & payer=Private/other",
+    "order": 3,
+    "n_sel": 39,
+    "score_sel": 0.021303954218000347,
+    "n_val": 21,
+    "score_val": 0.03141881024480606,
+    "ci_lo": -0.009372103138949506,
+    "ci_hi": 0.0738669856482076,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Black & sex=Female & age_band=70-79",
+    "order": 3,
+    "n_sel": 45,
+    "score_sel": 0.019394806606546657,
+    "n_val": 47,
+    "score_val": -0.0070139627880829464,
+    "ci_lo": -0.026506623137828814,
+    "ci_hi": 0.013905651173147463,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Unknown & payer=Self-pay",
+    "order": 2,
+    "n_sel": 38,
+    "score_sel": 0.018833334209037628,
+    "n_val": 37,
+    "score_val": 0.01581590575301268,
+    "ci_lo": -0.008694318757211836,
+    "ci_hi": 0.04333321416654751,
+    "replicates": false
+   },
+   {
+    "subgroup": "age_band=50-69 & payer=Medicaid",
+    "order": 2,
+    "n_sel": 37,
+    "score_sel": 0.018375968061502657,
+    "n_val": 56,
+    "score_val": -0.014390714357021642,
+    "ci_lo": -0.027843499384379897,
+    "ci_hi": 0.001435134675813012,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Black & age_band=<50 & payer=Unknown",
+    "order": 3,
+    "n_sel": 52,
+    "score_sel": 0.016017961772678755,
+    "n_val": 57,
+    "score_val": 0.002098187467270556,
+    "ci_lo": -0.01684414273512807,
+    "ci_hi": 0.023021404547941028,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=White & age_band=50-69 & payer=Private/other",
+    "order": 3,
+    "n_sel": 61,
+    "score_sel": 0.015820373125249927,
+    "n_val": 81,
+    "score_val": -0.008698997712119851,
+    "ci_lo": -0.022430053066166127,
+    "ci_hi": 0.006459409949587757,
+    "replicates": false
+   },
+   {
+    "subgroup": "race=Hispanic & age_band=50-69 & payer=Private/other",
+    "order": 3,
+    "n_sel": 33,
+    "score_sel": 0.014524802784760855,
+    "n_val": 26,
+    "score_val": 0.00960162595382721,
+    "ci_lo": -0.02042294125627461,
+    "ci_hi": 0.043370900878762525,
+    "replicates": false
+   }
+  ],
+  "n_replicated": 0,
+  "hidden_from_single_attr": [],
+  "perf_top10": [
+   {
+    "subgroup": "race=Black & age_band=50-69 & payer=Medicare",
+    "auroc": 0.5445407962160032,
+    "gap": 0.10623574193896856
+   },
+   {
+    "subgroup": "race=Black & age_band=80+",
+    "auroc": 0.5477187332259795,
+    "gap": 0.10305780492899219
+   },
+   {
+    "subgroup": "age_band=80+ & payer=Private/other",
+    "auroc": 0.5727572175934897,
+    "gap": 0.07801932056148198
+   },
+   {
+    "subgroup": "race=Black & sex=Female & age_band=80+",
+    "auroc": 0.573887489504618,
+    "gap": 0.07688904865035373
+   },
+   {
+    "subgroup": "sex=Female & age_band=80+ & payer=Medicare",
+    "auroc": 0.5826543155120195,
+    "gap": 0.0681222226429522
+   },
+   {
+    "subgroup": "race=White & sex=Female & age_band=80+",
+    "auroc": 0.5838128085259406,
+    "gap": 0.06696372962903108
+   },
+   {
+    "subgroup": "sex=Female & age_band=80+ & payer=Unknown",
+    "auroc": 0.5845052501875067,
+    "gap": 0.06627128796746506
+   },
+   {
+    "subgroup": "sex=Female & age_band=80+",
+    "auroc": 0.5880579408908848,
+    "gap": 0.0627185972640869
+   },
+   {
+    "subgroup": "age_band=80+ & payer=Unknown",
+    "auroc": 0.5950318990819289,
+    "gap": 0.055744639073042834
+   },
+   {
+    "subgroup": "race=White & age_band=80+ & payer=Unknown",
+    "auroc": 0.5963088919671902,
+    "gap": 0.05446764618778155
+   }
+  ],
+  "overlap_top10_dis_vs_perf": 0,
+  "spearman_perfgap_vs_disagreement": -0.17802150537634406,
+  "n_subgroups_compared": 125,
+  "planting_recall_at10": {
+   "0.25": 0.55,
+   "0.5": 1.0,
+   "1.0": 1.0
+  },
+  "null_false_flags_mean": 0.3,
+  "null_false_flags_max": 2
+ }
+}

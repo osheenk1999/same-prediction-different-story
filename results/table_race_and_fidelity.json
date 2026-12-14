@@ -1,0 +1,134 @@
+{
+ "lr": {
+  "kernelshap_vs_exact": {
+   "median_rel_l1_error": 0.022782404640514238,
+   "mean_spearman": 0.9889933965405664
+  },
+  "lime_vs_exact": {
+   "median_rel_l1_error": 0.059707665283141864,
+   "mean_spearman": 0.9938187598564958
+  },
+  "by_race": [
+   {
+    "race": "Asian",
+    "n": 200,
+    "readmit": 0.11,
+    "mean_risk": 0.1068,
+    "between": 0.0191,
+    "floor": 0.0186,
+    "excess": 0.0005
+   },
+   {
+    "race": "Black",
+    "n": 800,
+    "readmit": 0.1262,
+    "mean_risk": 0.1127,
+    "between": 0.0138,
+    "floor": 0.0148,
+    "excess": -0.001
+   },
+   {
+    "race": "Hispanic",
+    "n": 579,
+    "readmit": 0.0846,
+    "mean_risk": 0.099,
+    "between": 0.0124,
+    "floor": 0.0152,
+    "excess": -0.0028
+   },
+   {
+    "race": "Other",
+    "n": 460,
+    "readmit": 0.0848,
+    "mean_risk": 0.1011,
+    "between": 0.0138,
+    "floor": 0.0143,
+    "excess": -0.0005
+   },
+   {
+    "race": "Unknown",
+    "n": 671,
+    "readmit": 0.0715,
+    "mean_risk": 0.1001,
+    "between": 0.0224,
+    "floor": 0.0239,
+    "excess": -0.0015
+   },
+   {
+    "race": "White",
+    "n": 1000,
+    "readmit": 0.103,
+    "mean_risk": 0.1118,
+    "between": 0.0155,
+    "floor": 0.0184,
+    "excess": -0.0029
+   }
+  ]
+ },
+ "gb": {
+  "kernelshap_vs_exact": {
+   "median_rel_l1_error": 0.07963608926476812,
+   "mean_spearman": 0.9665529439114345
+  },
+  "lime_vs_exact": {
+   "median_rel_l1_error": 0.14680212064389192,
+   "mean_spearman": 0.9583762149799887
+  },
+  "by_race": [
+   {
+    "race": "Asian",
+    "n": 200,
+    "readmit": 0.11,
+    "mean_risk": 0.1059,
+    "between": 0.0648,
+    "floor": 0.0478,
+    "excess": 0.017
+   },
+   {
+    "race": "Black",
+    "n": 800,
+    "readmit": 0.1262,
+    "mean_risk": 0.1156,
+    "between": 0.0853,
+    "floor": 0.0569,
+    "excess": 0.0283
+   },
+   {
+    "race": "Hispanic",
+    "n": 579,
+    "readmit": 0.0846,
+    "mean_risk": 0.099,
+    "between": 0.0827,
+    "floor": 0.0535,
+    "excess": 0.0292
+   },
+   {
+    "race": "Other",
+    "n": 460,
+    "readmit": 0.0848,
+    "mean_risk": 0.0984,
+    "between": 0.0806,
+    "floor": 0.0576,
+    "excess": 0.023
+   },
+   {
+    "race": "Unknown",
+    "n": 671,
+    "readmit": 0.0715,
+    "mean_risk": 0.0975,
+    "between": 0.0715,
+    "floor": 0.048,
+    "excess": 0.0235
+   },
+   {
+    "race": "White",
+    "n": 1000,
+    "readmit": 0.103,
+    "mean_risk": 0.1126,
+    "between": 0.0825,
+    "floor": 0.0549,
+    "excess": 0.0277
+   }
+  ]
+ }
+}

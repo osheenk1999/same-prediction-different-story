@@ -1,0 +1,47 @@
+[
+ {
+  "subgroup": "race=Black & age_band=50-69 & payer=Medicare",
+  "n_test": 489,
+  "auroc": 0.5445407962160032,
+  "n_explained": 59,
+  "excess_resid": 0.016096929006000536,
+  "ci_lo": -0.0062940388345462455,
+  "ci_hi": 0.03886505934262036
+ },
+ {
+  "subgroup": "race=Black & age_band=80+",
+  "n_test": 609,
+  "auroc": 0.5477187332259795,
+  "n_explained": 86,
+  "excess_resid": -0.00223031698825175,
+  "ci_lo": -0.016128555293210847,
+  "ci_hi": 0.012790983042006892
+ },
+ {
+  "subgroup": "age_band=80+ & payer=Private/other",
+  "n_test": 436,
+  "auroc": 0.5727572175934897,
+  "n_explained": 36,
+  "excess_resid": -0.017221186945156196,
+  "ci_lo": -0.033679018816160686,
+  "ci_hi": 0.000996072879808017
+ },
+ {
+  "subgroup": "race=Black & sex=Female & age_band=80+",
+  "n_test": 445,
+  "auroc": 0.573887489504618,
+  "n_explained": 62,
+  "excess_resid": -0.001616338246486343,
+  "ci_lo": -0.01785157436658757,
+  "ci_hi": 0.0160536295287259
+ },
+ {
+  "subgroup": "sex=Female & age_band=80+ & payer=Medicare",
+  "n_test": 1914,
+  "auroc": 0.5826543155120195,
+  "n_explained": 191,
+  "excess_resid": -0.006526252665407725,
+  "ci_lo": -0.016285351551576985,
+  "ci_hi": 0.004208783114081278
+ }
+]
