@@ -1,0 +1,6 @@
+data/*.csv
+cache/
+viz/data.js
+__pycache__/
+*.pyc
+.pytest_cache/
